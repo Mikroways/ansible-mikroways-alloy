@@ -14,7 +14,7 @@
         cmd: >-
           if command -v apt-get >/dev/null; then
           apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq chrony;
-          else dnf -y -q install chrony; fi
+          else dnf -y -q --disablerepo='epel*' install chrony; fi
       changed_when: true
 
     - name: Parar y deshabilitar chrony

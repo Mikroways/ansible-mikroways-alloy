@@ -14,7 +14,7 @@
         cmd: >-
           if command -v apt-get >/dev/null; then
           apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd-journal-remote;
-          else dnf -y -q install systemd-journal-remote; fi
+          else dnf -y -q --disablerepo='epel*' install systemd-journal-remote; fi
       changed_when: true
 
     - name: Escribir el inyector
