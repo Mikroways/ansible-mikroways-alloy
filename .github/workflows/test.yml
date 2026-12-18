@@ -43,21 +43,28 @@ jobs:
         run: uv run ansible-playbook -i tests/inventory tests/rol.yml
 
   molecule:
-    name: Molecule (${{ matrix.scenario }})
+    name: Molecule (${{ matrix.scenario }}${{ matrix.platform && format(' / {0}', matrix.platform) || '' }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # default y version corren el rol muchas veces: un job por plataforma.
+      # Los otros escenarios corren todas sus plataformas en un job.
       matrix:
-        scenario:
-          - default
-          - version
-          - auth-bearer
-          - auth-header
-          - auth-oauth2
-          - proxy
-          - teleport
-          - absent
-          - errores-disco
+        include:
+          - {scenario: default, platform: alloy-debian12}
+          - {scenario: default, platform: alloy-ubuntu2204}
+          - {scenario: default, platform: alloy-ubuntu2404}
+          - {scenario: default, platform: alloy-rockylinux8}
+          - {scenario: default, platform: alloy-rockylinux9}
+          - {scenario: version, platform: alloy-ubuntu2404}
+          - {scenario: version, platform: alloy-rockylinux9}
+          - {scenario: errores-disco}
+          - {scenario: auth-bearer}
+          - {scenario: auth-header}
+          - {scenario: auth-oauth2}
+          - {scenario: proxy}
+          - {scenario: teleport}
+          - {scenario: absent}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -65,8 +72,17 @@ jobs:
         uses: astral-sh/setup-uv@v7
       - name: Instalar dependencias
         run: uv sync
+      # La clave cambia cada mes: las colecciones se actualizan una vez por mes.
+      - name: Mes actual
+        id: mes
+        run: echo "mes=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - name: Cache de colecciones
+        uses: actions/cache@v6
+        with:
+          path: ~/.ansible/collections
+          key: colecciones-${{ steps.mes.outputs.mes }}-${{ hashFiles('molecule/requirements.yml') }}
       - name: Correr Molecule
-        run: uv run molecule test -s ${{ matrix.scenario }}
+        run: uv run molecule test -s ${{ matrix.scenario }} ${{ matrix.platform && format('--platform-name {0}', matrix.platform) || '' }}
         env:
           PY_COLORS: "1"
           ANSIBLE_FORCE_COLOR: "1"

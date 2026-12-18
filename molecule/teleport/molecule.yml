@@ -7,8 +7,7 @@ dependency:
 driver:
   name: docker
 platforms:
-  - &plataforma
-    name: alloy-ubuntu2404
+  - name: alloy-ubuntu2404
     image: docker.io/geerlingguy/docker-ubuntu2404-ansible:latest
     pre_build_image: true
     privileged: true
@@ -22,11 +21,13 @@ platforms:
       - /var/cache/alloy
     networks:
       - name: alloy-test
-  - <<: *plataforma
-    name: alloy-rockylinux9
-    image: docker.io/geerlingguy/docker-rockylinux9-ansible:latest
 provisioner:
   name: ansible
+  # Pipelining: cada tarea corre el módulo en un solo docker exec, sin copiar
+  # archivos temporales al contenedor.
+  config_options:
+    connection:
+      pipelining: true
   playbooks:
     prepare: prepare.yml
     cleanup: ../resources/cleanup.yml

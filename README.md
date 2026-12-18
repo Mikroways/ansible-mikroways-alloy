@@ -344,12 +344,16 @@ Prometheus, Loki, nginx con auth/TLS y tinyproxy):
 | Escenario | Qué prueba |
 |---|---|
 | `default` | Todas las señales con basic auth y CA propia, NTP con una unit parada y otra corriendo, units sin sufijo, `.timer` y `.mount`, `unit` de journald normalizado, `--check` con un cambio de config, una sola carga en la primera corrida, migración desde 0.1.0, config rota rechazada, rotación de password. Debian 12, Ubuntu 22.04/24.04, Rocky 8/9. |
-| `version` | Downgrade manual y paquete removido sin purgar (`rc`): el rol vuelve a la versión fijada y deja el `hold`. |
-| `auth-bearer`, `auth-header`, `auth-oauth2` | Cada modo de autenticación. |
-| `proxy` | Host sin salida directa: todo por tinyproxy y paquete bajado en el controlador. |
-| `teleport` | Detección del agente y scrape de su `diag_addr`. |
-| `absent` | Desinstalación limpia e idempotente. |
+| `version` | Downgrade manual y paquete removido sin purgar (`rc`): el rol vuelve a la versión fijada y deja el `hold`. Ubuntu 24.04, Rocky 9. |
+| `auth-bearer`, `auth-header`, `auth-oauth2` | Cada modo de autenticación. Ubuntu 24.04. |
+| `proxy` | Host sin salida directa: todo por tinyproxy y paquete bajado en el controlador. Ubuntu 24.04, Rocky 9. |
+| `teleport` | Detección del agente y scrape de su `diag_addr`. Ubuntu 24.04. |
+| `absent` | Desinstalación limpia e idempotente. Ubuntu 24.04, Rocky 9. |
 | `errores-disco` | Contador de errores de disco con logs y self-monitoring apagados: cuenta cada formato, no cuenta errores viejos ni mensajes que no son de disco o no son del kernel, no envía logs y la serie sigue después de 5m. Debian 12, Ubuntu 24.04, Rocky 8. |
+
+Para probar una sola plataforma:
+`uv run molecule test -s default --platform-name alloy-debian12`. El CI corre
+`default` y `version` con un job por plataforma.
 
 Con podman en lugar de Docker:
 `export DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock`.
