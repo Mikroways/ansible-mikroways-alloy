@@ -81,6 +81,12 @@ alloy_unix_collectors:
   - timex
   # boottime es solo BSD/Darwin; en Linux node_boot_time_seconds sale de stat.
   - stat
+  # Saturación y errores (método USE). pressure lee /proc/pressure (PSI): si
+  # el kernel no lo tiene, el collector no manda nada y no falla. vmstat y
+  # netstat usan los filtros por defecto de Alloy.
+  - pressure
+  - vmstat
+  - netstat
   - textfile
 alloy_netdev_device_exclude: "^(lo|veth.*|docker.*|br-.*|cali.*)$"
 
@@ -93,14 +99,24 @@ alloy_metrics_allowlist_items:
   - node_cpu_seconds_total
   - node_load(1|5|15)
   - node_memory_(MemTotal|MemAvailable|MemFree|Buffers|Cached|SwapTotal|SwapFree)_bytes
+  # Saturación de CPU y memoria (PSI y procesos) y errores de memoria (OOM).
+  - node_procs_(running|blocked)
+  - node_context_switches_total
+  - node_pressure_(cpu|memory|io)_waiting_seconds_total
+  - node_pressure_memory_stalled_seconds_total
+  - node_vmstat_(pswpin|pswpout|pgmajfault|oom_kill)
   # Filesystem y disco.
   - node_filesystem_(size|avail|free)_bytes
   - node_filesystem_files(_free)?
   - node_filesystem_readonly
   - node_disk_(read|written)_bytes_total
-  - node_disk_io_time_seconds_total
-  # Red.
+  - node_disk_io_time_(weighted_)?seconds_total
+  # Red: tráfico, errores y descartes de interfaz; retransmisiones, cola de
+  # listen y errores de TCP y UDP.
   - node_network_(receive|transmit)_(bytes|errs|drop)_total
+  - node_netstat_Tcp_(OutSegs|RetransSegs|InErrs)
+  - node_netstat_TcpExt_(ListenOverflows|ListenDrops)
+  - node_netstat_Udp_InErrors
   # Sistema, hora y NTP.
   - node_uname_info
   - node_os_info
@@ -112,6 +128,8 @@ alloy_metrics_allowlist_items:
   - node_systemd_service_restart_total
   - node_textfile_scrape_error
   - namedprocess_namegroup_num_procs
+  # Errores de disco del kernel, contados en el host (alloy_disk_errors_enabled).
+  - loki_process_custom_disk_errors_total
   # Teleport.
   - process_state
   - teleport_build_info
@@ -143,6 +161,21 @@ alloy_processes: []
 alloy_teleport_enabled: auto
 # diag_addr del agente (ej. 127.0.0.1:3000). Vacío: no se scrapean métricas.
 alloy_teleport_diag_addr: ""
+
+# --- Errores de disco ---------------------------------------------------------
+# Cuenta en el host los errores de disco del kernel (journal, solo
+# _TRANSPORT=kernel) y manda solo la métrica
+# loki_process_custom_disk_errors_total{device}. Ninguna línea de log sale del
+# host. Es independiente de alloy_logs_journal_enabled.
+alloy_disk_errors_enabled: true
+# Mensajes del kernel que cuentan como error de disco (regex RE2, sin anclar).
+alloy_disk_errors_regex: 'I/O error|blk_update_request|Buffer I/O error|EXT4-fs error|XFS .*error|\b(?:nvme|ata)\S*:.*\btimeout'
+# En la primera corrida (sin posición guardada) no se cuentan errores más
+# viejos que esto.
+alloy_disk_errors_max_age: "1m"
+# La serie de un device se borra si no tiene errores nuevos en este tiempo. Un
+# valor alto evita que la serie desaparezca entre dos errores.
+alloy_disk_errors_max_idle_duration: "8760h"
 
 # --- Logs --------------------------------------------------------------------
 alloy_logs_journal_enabled: true

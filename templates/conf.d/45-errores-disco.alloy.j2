@@ -1,0 +1,62 @@
+// {{ ansible_managed }}
+// Errores de disco del kernel, contados en el host. Lee el journal (solo
+// _TRANSPORT=kernel), cuenta las líneas que matchean y descarta todo: ninguna
+// línea de log sale del host. La métrica sale por el /metrics de Alloy como
+// loki_process_custom_disk_errors_total{device} (ver 90-self).
+loki.source.journal "errores_disco" {
+  // En la primera corrida no se cuentan errores viejos.
+  max_age    = {{ alloy_disk_errors_max_age | to_json }}
+  matches    = "_TRANSPORT=kernel"
+  forward_to = [loki.process.errores_disco.receiver]
+}
+
+loki.process "errores_disco" {
+  // Sin destino: las líneas se descartan después de contarlas.
+  forward_to = []
+
+  // disk_error existe solo si la línea es un error de disco.
+  stage.regex {
+    expression = {{ ('(?P<disk_error>' ~ alloy_disk_errors_regex ~ ')') | to_json }}
+  }
+
+  // device: el único label. Nunca el mensaje ni el sector.
+  // "I/O error, dev sda" y "Buffer I/O error on dev sda1".
+  stage.regex {
+    expression = "\\bdev (?P<device>[A-Za-z0-9_.-]+)"
+  }
+
+  // "EXT4-fs error (device sda1)".
+  stage.regex {
+    expression = "\\(device (?P<device>[A-Za-z0-9_.-]+)\\)"
+  }
+
+  // "XFS (dm-0): ...".
+  stage.regex {
+    expression = "XFS \\((?P<device>[A-Za-z0-9_.-]+)\\)"
+  }
+
+  // "nvme nvme0: I/O 12 QID 4 timeout" y "ata1.00: qc timeout".
+  stage.regex {
+    expression = "\\b(?P<device>nvme[0-9]+|ata[0-9]+(?:\\.[0-9]+)?):"
+  }
+
+  stage.labels {
+    values = {device = ""}
+  }
+
+  // loki.source.journal pone job: la serie lleva solo device.
+  stage.label_drop {
+    values = ["job"]
+  }
+
+  stage.metrics {
+    metric.counter {
+      name              = "disk_errors_total"
+      description       = "Errores de disco del kernel (journal) por device."
+      source            = "disk_error"
+      action            = "inc"
+      // Sin errores nuevos, la serie no desaparece.
+      max_idle_duration = {{ alloy_disk_errors_max_idle_duration | to_json }}
+    }
+  }
+}

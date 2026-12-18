@@ -33,6 +33,13 @@ _alloy_supported_os:
   OracleLinux: ["8", "9", "10"]
   Amazon: ["2023"]
 
+# alloy lee el journal (logs o contador de errores de disco).
+_alloy_reads_journal: "{{ alloy_logs_journal_enabled | bool or alloy_disk_errors_enabled | bool }}"
+
+# Grupos extra del usuario alloy. systemd-journal da lectura al journal aunque
+# los logs estén apagados (el paquete de Alloy ya lo suma; el rol lo asegura).
+_alloy_groups: "{{ (alloy_extra_groups + (['systemd-journal'] if _alloy_reads_journal | bool else [])) | unique | list }}"
+
 # Hay algún pipeline de logs encendido.
 _alloy_logs_on: "{{ alloy_logs_journal_enabled | bool or (alloy_log_files | length > 0) }}"
 
@@ -125,8 +132,9 @@ _alloy_conf_files: >-
      + (['20-servicios'] if alloy_processes | length > 0 else [])
      + (['30-teleport'] if (_alloy_teleport_on | default(false) | bool) and alloy_teleport_diag_addr | length > 0 else [])
      + (['40-journal'] if alloy_logs_journal_enabled | bool else [])
+     + (['45-errores-disco'] if alloy_disk_errors_enabled | bool else [])
      + (['50-archivos'] if alloy_log_files | length > 0 else [])
-     + (['90-self'] if alloy_self_monitoring_enabled | bool else []) }}
+     + (['90-self'] if alloy_self_monitoring_enabled | bool or alloy_disk_errors_enabled | bool else []) }}
 
 # Collectors efectivos: systemd solo si hay units vigiladas (Tarea 6).
 _alloy_collectors: >-

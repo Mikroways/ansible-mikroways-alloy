@@ -1,5 +1,7 @@
 ---
 # Prueba las validaciones de tasks/assert.yml sin tocar el host.
+# El SO del host se fija en Debian 12 (salvo que el caso lo pise): así la
+# prueba no depende de la imagen del runner (ubuntu-latest ya es 26.04).
 # Uso: uv run ansible-playbook -i tests/inventory tests/asserts.yml
 - name: Validaciones del rol alloy
   hosts: localhost
@@ -32,8 +34,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -61,8 +63,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -90,8 +92,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -119,8 +121,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -148,8 +150,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -177,8 +179,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -206,8 +208,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -235,8 +237,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -264,8 +266,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -293,8 +295,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -322,8 +324,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -351,8 +353,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -380,8 +382,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -409,8 +411,8 @@
             alloy_logs_min_priority: "{{ _caso.alloy_logs_min_priority | default('warning') }}"
             alloy_version: "{{ _caso.alloy_version | default('1.21.1') }}"
             alloy_state: "{{ _caso.alloy_state | default('present') }}"
-            _alloy_distribution: "{{ _caso._alloy_distribution | default(ansible_facts['distribution']) }}"
-            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default(ansible_facts['distribution_major_version']) }}"
+            _alloy_distribution: "{{ _caso._alloy_distribution | default('Debian') }}"
+            _alloy_distribution_major: "{{ _caso._alloy_distribution_major | default('12') }}"
         - name: Fallar si la validación no frenó
           ansible.builtin.fail:
             msg: "La validación no frenó"
@@ -429,6 +431,8 @@
             name: "{{ _role_path }}"
             tasks_from: assert
           vars:
+            _alloy_distribution: Debian
+            _alloy_distribution_major: "12"
             _caso: {"alloy_extra_labels": {"cliente": "otro"}}
             alloy_labels_cliente: "{{ _caso.alloy_labels_cliente | default(_validos.alloy_labels_cliente) }}"
             alloy_labels_entorno: "{{ _caso.alloy_labels_entorno | default(_validos.alloy_labels_entorno) }}"
@@ -455,6 +459,8 @@
             name: "{{ _role_path }}"
             tasks_from: assert
           vars:
+            _alloy_distribution: Debian
+            _alloy_distribution_major: "12"
             _caso: {"alloy_extra_labels": {"equipo": "x", "os": "windows"}}
             alloy_labels_cliente: "{{ _caso.alloy_labels_cliente | default(_validos.alloy_labels_cliente) }}"
             alloy_labels_entorno: "{{ _caso.alloy_labels_entorno | default(_validos.alloy_labels_entorno) }}"
@@ -481,6 +487,8 @@
             name: "{{ _role_path }}"
             tasks_from: assert
           vars:
+            _alloy_distribution: Debian
+            _alloy_distribution_major: "12"
             _caso: {"alloy_log_files": [{"path": "/var/log/a-b.log"}, {"path": "/var/log/a_b.log"}]}
             alloy_labels_cliente: "{{ _caso.alloy_labels_cliente | default(_validos.alloy_labels_cliente) }}"
             alloy_labels_entorno: "{{ _caso.alloy_labels_entorno | default(_validos.alloy_labels_entorno) }}"
@@ -507,6 +515,8 @@
             name: "{{ _role_path }}"
             tasks_from: assert
           vars:
+            _alloy_distribution: Debian
+            _alloy_distribution_major: "12"
             _caso: {"alloy_log_files": [{"path": "/var/log/app.log", "name": "Mi App"}]}
             alloy_labels_cliente: "{{ _caso.alloy_labels_cliente | default(_validos.alloy_labels_cliente) }}"
             alloy_labels_entorno: "{{ _caso.alloy_labels_entorno | default(_validos.alloy_labels_entorno) }}"
@@ -533,6 +543,8 @@
             name: "{{ _role_path }}"
             tasks_from: assert
           vars:
+            _alloy_distribution: Debian
+            _alloy_distribution_major: "12"
             _caso: {"alloy_log_files": [{"name": "app"}]}
             alloy_labels_cliente: "{{ _caso.alloy_labels_cliente | default(_validos.alloy_labels_cliente) }}"
             alloy_labels_entorno: "{{ _caso.alloy_labels_entorno | default(_validos.alloy_labels_entorno) }}"
@@ -559,6 +571,8 @@
             name: "{{ _role_path }}"
             tasks_from: assert
           vars:
+            _alloy_distribution: Debian
+            _alloy_distribution_major: "12"
             alloy_labels_cliente: test
             alloy_labels_entorno: ci
             alloy_metrics_url: https://receiver.test/api/prom/push
@@ -582,6 +596,8 @@
         name: "{{ _role_path }}"
         tasks_from: assert
       vars:
+        _alloy_distribution: Debian
+        _alloy_distribution_major: "12"
         alloy_labels_cliente: test
         alloy_labels_entorno: ci
         alloy_metrics_url: https://receiver.test/api/prom/push
@@ -597,4 +613,6 @@
         name: "{{ _role_path }}"
         tasks_from: assert
       vars:
+        _alloy_distribution: Debian
+        _alloy_distribution_major: "12"
         alloy_state: absent

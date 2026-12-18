@@ -1,0 +1,115 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  vars:
+    _sel: 'cliente="test",entorno="ci",os="linux",host="{{ inventory_hostname }}"'
+    _metric: loki_process_custom_disk_errors_total
+  tasks:
+    - name: Leer los grupos del usuario alloy
+      ansible.builtin.command: id -nG alloy
+      register: _grupos
+      changed_when: false
+
+    - name: Verificar que alloy lee el journal con los logs apagados
+      ansible.builtin.assert:
+        that: "'systemd-journal' in _grupos.stdout.split()"
+        fail_msg: "alloy no está en systemd-journal: {{ _grupos.stdout }}"
+
+    - name: Leer la config de Alloy
+      ansible.builtin.command: cat /etc/alloy/conf.d/00-envio.alloy /etc/alloy/conf.d/45-errores-disco.alloy
+      register: _conf
+      changed_when: false
+
+    # Sin loki.write no hay por dónde mandar una línea de log.
+    - name: Verificar que no hay envío de logs
+      ansible.builtin.assert:
+        that:
+          - "'loki.write' not in _conf.stdout"
+          - "'max_idle_duration = \"8760h\"' in _conf.stdout"
+        fail_msg: "{{ _conf.stdout }}"
+
+    - name: Inyectar errores de disco del kernel
+      ansible.builtin.command:
+        argv: [alloy-test-kmsg, "0", "{{ item }}"]
+      loop:
+        - "blk_update_request: I/O error, dev sda, sector 1234 op 0x0:(READ) flags 0x0"
+        - "I/O error, dev sda, sector 5678 op 0x1:(WRITE) flags 0x800"
+        - "Buffer I/O error on dev sdc1, logical block 0, async page read"
+        - "EXT4-fs error (device sdb1): ext4_find_entry:1455: inode #2: comm ls: reading directory lblock 0"
+        - "XFS (dm-0): metadata I/O error in \"xfs_trans_read_buf_map\" at daddr 0x2 len 1 error 5"
+        - "nvme nvme0: I/O 123 QID 4 timeout, aborting"
+        - "ata1.00: qc timeout after 10000 msecs (cmd 0xec)"
+        # Del kernel, pero no es un error de disco.
+        - "usb 1-1: new high-speed USB device number 2 using xhci_hcd, dev sdz"
+      changed_when: false
+
+    # Un error de disco que no viene del kernel no cuenta.
+    - name: Escribir un error de disco por syslog
+      ansible.builtin.command: logger -p kern.err "I/O error, dev sdy, sector 1"
+      changed_when: false
+
+    - name: Verificar lo que llega al receptor
+      block:
+        - name: Consultar el receptor
+          ansible.builtin.include_tasks: ../resources/verify-tasks.yml
+          vars:
+            verify_prom_queries:
+              - {query: '{{ _metric }}{ {{ _sel }},device="sda",job="integrations/alloy"} == 2', expect: present}
+              - {query: '{{ _metric }}{ {{ _sel }},device="sdc1"} == 1', expect: present}
+              - {query: '{{ _metric }}{ {{ _sel }},device="sdb1"} == 1', expect: present}
+              - {query: '{{ _metric }}{ {{ _sel }},device="dm-0"} == 1', expect: present}
+              - {query: '{{ _metric }}{ {{ _sel }},device="nvme0"} == 1', expect: present}
+              - {query: '{{ _metric }}{ {{ _sel }},device="ata1.00"} == 1', expect: present}
+              # Solo esas series, sin labels del componente ni del journal.
+              - {query: 'count({{ _metric }}{ {{ _sel }} }) == 6', expect: present}
+              - {query: '{{ _metric }}{ {{ _sel }},component_id!=""}', expect: absent}
+              - {query: '{{ _metric }}{ {{ _sel }},component_path!=""}', expect: absent}
+              - {query: '{{ _metric }}{ {{ _sel }},exported_job!=""}', expect: absent}
+              # Error viejo, mensaje del kernel que no es de disco y error por syslog.
+              - {query: '{{ _metric }}{ {{ _sel }},device=~"sdviejo|sdz|sdy"}', expect: absent}
+              # Con alloy_self_monitoring_enabled: false, del /metrics de Alloy
+              # solo sale el contador.
+              - {query: 'alloy_build_info{ {{ _sel }} }', expect: absent}
+              - {query: 'node_load1{ {{ _sel }} }', expect: present}
+            verify_loki_queries:
+              - {query: '{ {{ _sel }} }', expect: absent}
+      # Si no llega, se muestra lo que ve el host antes de fallar.
+      rescue:
+        - name: Leer el diagnóstico del host
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -o pipefail
+              echo "--- machine-id y journals"; cat /etc/machine-id; ls -la /var/log/journal/*/ /run/log/journal/*/ 2>&1
+              echo "--- journal del kernel (root)"; journalctl --no-pager -o short-precise _TRANSPORT=kernel | tail -n 12
+              echo "--- journal del kernel (alloy)"; runuser -u alloy -- journalctl --no-pager -o short-precise _TRANSPORT=kernel 2>&1 | tail -n 12
+              echo "--- /metrics"; curl -s http://127.0.0.1:12345/metrics | grep -E 'disk_errors|loki_source_journal' | head -n 20
+              echo "--- alloy (warn y error)"; journalctl -u alloy --no-pager -o cat | grep -E 'level=(warn|error)' | tail -n 15
+          register: _diag
+          changed_when: false
+          failed_when: false
+
+        - name: Fallar con el diagnóstico
+          ansible.builtin.fail:
+            msg: |-
+              No llegó lo esperado desde {{ inventory_hostname }}: {{ ansible_failed_result.msg | default('') }}
+              {{ _diag.stdout }}
+              {{ _diag.stderr }}
+
+    # stage.metrics borra una serie sin cambios después de max_idle_duration
+    # (5m por defecto). El rol lo sube: la serie sigue después de 5m.
+    - name: Esperar más que el max_idle_duration por defecto
+      ansible.builtin.pause:
+        seconds: 330
+
+    - name: Leer el /metrics de Alloy
+      ansible.builtin.uri:
+        url: http://127.0.0.1:12345/metrics
+        return_content: true
+      register: _metrics
+
+    - name: Verificar que la serie sigue sin errores nuevos
+      ansible.builtin.assert:
+        that: _metrics.content is search(_metric ~ '{[^}]*device="sda"[^}]*} 2')
+        fail_msg: "{{ _metrics.content | regex_findall(_metric ~ '.*') }}"

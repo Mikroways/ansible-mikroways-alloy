@@ -9,7 +9,9 @@ Grafana Cloud o a cualquier Prometheus/Loki con remote write y push.
 Qué envía:
 
 - **Métricas de host** (node exporter integrado): CPU, carga, memoria, disco,
-  filesystem, red, uptime y **NTP** (`timex`).
+  filesystem, red, uptime y **NTP** (`timex`). Alcanzan para un dashboard con
+  el método USE (uso, saturación y errores); ver
+  [Métricas de host](#métricas-de-host-método-use).
 - **Estado de servicios** de systemd que tienen que estar activos y de
   **procesos** que no son units.
 - **Textfile collector** en `/var/lib/node_exporter`, el mismo directorio que usa
@@ -45,7 +47,7 @@ labels `cliente`, `host`, `entorno` y `os`.
 # requirements.yml
 roles:
   - name: mikroways.alloy
-    version: 0.2.0
+    version: 0.3.0
 ```
 
 ```bash
@@ -80,6 +82,57 @@ ansible-galaxy install -r requirements.yml
   host. Con `display_ok_hosts = false` el `[WARNING]` en línea no se ve, pero
   las custom stats sí.
 
+## Métricas de host (método USE)
+
+El rol envía estas series para cada recurso. Todas pasan por
+`alloy_metrics_allowlist_items`.
+
+| Recurso | Uso | Saturación | Errores |
+| ------- | --- | ---------- | ------- |
+| CPU | `node_cpu_seconds_total` | `node_load1/5/15`, `node_procs_running`, `node_procs_blocked`, `node_context_switches_total`, `node_pressure_cpu_waiting_seconds_total` | — |
+| Memoria | `node_memory_*_bytes` (incluye swap) | `node_pressure_memory_waiting_seconds_total`, `node_pressure_memory_stalled_seconds_total`, `node_vmstat_pswpin`, `node_vmstat_pswpout`, `node_vmstat_pgmajfault` | `node_vmstat_oom_kill` |
+| Disco | `node_disk_io_time_seconds_total`, `node_disk_(read\|written)_bytes_total`, `node_filesystem_*` | `node_disk_io_time_weighted_seconds_total`, `node_pressure_io_waiting_seconds_total` | `loki_process_custom_disk_errors_total` (ver "Errores de disco") |
+| Red | `node_network_(receive\|transmit)_bytes_total` | `node_netstat_Tcp_RetransSegs` / `node_netstat_Tcp_OutSegs` (% de retransmisiones), `node_netstat_TcpExt_ListenOverflows`, `node_netstat_TcpExt_ListenDrops`, `node_network_*_drop_total` | `node_network_*_errs_total`, `node_netstat_Tcp_InErrs`, `node_netstat_Udp_InErrors` |
+
+El uptime sale de `time() - node_boot_time_seconds`.
+
+- **PSI:** las series `node_pressure_*` necesitan un kernel 4.20 o superior con
+  `CONFIG_PSI` (en RHEL/Rocky 8 hay que agregar `psi=1` a la línea de comandos
+  del kernel). Si el host no tiene `/proc/pressure/`, esas series no llegan y
+  el resto sigue igual: el rol no falla.
+
+## Errores de disco
+
+El node exporter no tiene una métrica de errores de disco. El rol la arma en
+el host con `alloy_disk_errors_enabled` (encendido por defecto):
+
+1. Alloy lee el journal, solo las entradas con `_TRANSPORT=kernel`.
+2. Cuenta las líneas que matchean `alloy_disk_errors_regex`: `I/O error`,
+   `blk_update_request`, `Buffer I/O error`, `EXT4-fs error`, `XFS .*error` y
+   los timeouts de `nvme` y `ata`.
+3. Descarta todas las líneas. **Ninguna línea de log sale del host.**
+4. Manda solo el contador `loki_process_custom_disk_errors_total`, con un solo
+   label propio: `device` (`sda`, `sdb1`, `dm-0`, `nvme0`, `ata1.00`). Nunca
+   lleva el mensaje ni el sector. Si la línea no nombra un device, la serie no
+   tiene `device`.
+
+Condiciones:
+
+- Funciona con `alloy_logs_journal_enabled: false`. El rol suma el usuario
+  `alloy` al grupo `systemd-journal` para leer el journal.
+- El contador sale por el `/metrics` de Alloy (`90-self.alloy`). Con
+  `alloy_self_monitoring_enabled: false`, el rol igual scrapea ese `/metrics`,
+  pero solo deja pasar el contador.
+- Una serie sin errores nuevos no desaparece:
+  `alloy_disk_errors_max_idle_duration` vale `8760h` (el default de Alloy es
+  `5m`).
+- En la primera corrida no se cuentan errores viejos:
+  `alloy_disk_errors_max_age` vale `1m`.
+- La serie de un device aparece con el primer error, ya en `1`, y vuelve a
+  empezar si Alloy se reinicia. `increase()` no ve ese primer error. Para la
+  alerta, usá por ejemplo:
+  `increase(loki_process_custom_disk_errors_total[15m]) > 0 or (loki_process_custom_disk_errors_total unless loki_process_custom_disk_errors_total offset 15m)`.
+
 ## Variables
 
 Las obligatorias con `alloy_state: present` son `alloy_labels_cliente`,
@@ -104,7 +157,7 @@ encendidos). El rol falla con un mensaje claro si falta alguna.
 | `alloy_extra_labels` | `{}` | Labels extra en todas las series y streams. No pueden ser `cliente`, `entorno`, `host` ni `os`. |
 | `alloy_scrape_interval` | `60s` | Intervalo de scrape (cuida las DPM del free tier). |
 | `alloy_host_metrics_enabled` | `true` | Métricas de host. |
-| `alloy_unix_collectors` | lista corta | Collectors del node exporter (incluye `timex`). |
+| `alloy_unix_collectors` | lista corta | Collectors del node exporter (incluye `timex`, `pressure`, `vmstat` y `netstat`). Si se pisa en el inventario, sumar esos tres para tener las métricas de saturación y errores. |
 | `alloy_netdev_device_exclude` | `lo`, `veth*`, `docker*`, `br-*`, `cali*` | Interfaces que no se miden. |
 | `alloy_metrics_allowlist_items` | ver `defaults/main.yml` | Nombres de métrica que se envían (regex por ítem). |
 | `alloy_textfile_directory` | `/var/lib/node_exporter` | Directorio del textfile collector. |
@@ -122,8 +175,12 @@ encendidos). El rol falla con un mensaje claro si falta alguna.
 | `alloy_log_files` | `[]` | Archivos: `[{path, name, labels, level_regex}]`. `name` (opcional, `[a-z0-9_]+`) fija el id del componente. |
 | `alloy_log_files_default_level_regex` | warn/error/crit… | Líneas que se envían si el ítem no define `level_regex`. |
 | `alloy_self_monitoring_enabled` | `true` | Métricas del propio Alloy. |
+| `alloy_disk_errors_enabled` | `true` | Contador de errores de disco del kernel, sin enviar logs (ver "Errores de disco"). |
+| `alloy_disk_errors_regex` | ver `defaults/main.yml` | Mensajes del kernel que cuentan como error de disco (RE2, sin anclar). |
+| `alloy_disk_errors_max_age` | `1m` | En la primera corrida, no se cuentan errores más viejos que esto. |
+| `alloy_disk_errors_max_idle_duration` | `8760h` | Tiempo sin errores nuevos hasta que se borra la serie de un device. |
 | `alloy_extra_config_files` | `[]` | Archivos `.alloy` propios: `[{name, content}]`. |
-| `alloy_extra_groups` | `[]` | Grupos extra para el usuario `alloy` (por ejemplo, para leer logs). |
+| `alloy_extra_groups` | `[]` | Grupos extra para el usuario `alloy` (por ejemplo, para leer logs). Si el rol lee el journal, suma `systemd-journal`. |
 | `alloy_remove_user` | `false` | En `absent`, borrar también el usuario y el grupo `alloy`. |
 
 Labels de los logs: journald lleva `unit` y `level` (los keywords de Alloy:
@@ -292,6 +349,7 @@ Prometheus, Loki, nginx con auth/TLS y tinyproxy):
 | `proxy` | Host sin salida directa: todo por tinyproxy y paquete bajado en el controlador. |
 | `teleport` | Detección del agente y scrape de su `diag_addr`. |
 | `absent` | Desinstalación limpia e idempotente. |
+| `errores-disco` | Contador de errores de disco con logs y self-monitoring apagados: cuenta cada formato, no cuenta errores viejos ni mensajes que no son de disco o no son del kernel, no envía logs y la serie sigue después de 5m. Debian 12, Ubuntu 24.04, Rocky 8. |
 
 Con podman en lugar de Docker:
 `export DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock`.
