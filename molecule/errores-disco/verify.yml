@@ -29,26 +29,6 @@
           - "'max_idle_duration = \"8760h\"' in _conf.stdout"
         fail_msg: "{{ _conf.stdout }}"
 
-    - name: Inyectar errores de disco del kernel
-      ansible.builtin.command:
-        argv: [alloy-test-kmsg, "0", "{{ item }}"]
-      loop:
-        - "blk_update_request: I/O error, dev sda, sector 1234 op 0x0:(READ) flags 0x0"
-        - "I/O error, dev sda, sector 5678 op 0x1:(WRITE) flags 0x800"
-        - "Buffer I/O error on dev sdc1, logical block 0, async page read"
-        - "EXT4-fs error (device sdb1): ext4_find_entry:1455: inode #2: comm ls: reading directory lblock 0"
-        - "XFS (dm-0): metadata I/O error in \"xfs_trans_read_buf_map\" at daddr 0x2 len 1 error 5"
-        - "nvme nvme0: I/O 123 QID 4 timeout, aborting"
-        - "ata1.00: qc timeout after 10000 msecs (cmd 0xec)"
-        # Del kernel, pero no es un error de disco.
-        - "usb 1-1: new high-speed USB device number 2 using xhci_hcd, dev sdz"
-      changed_when: false
-
-    # Un error de disco que no viene del kernel no cuenta.
-    - name: Escribir un error de disco por syslog
-      ansible.builtin.command: logger -p kern.err "I/O error, dev sdy, sector 1"
-      changed_when: false
-
     - name: Verificar lo que llega al receptor
       block:
         - name: Consultar el receptor
@@ -99,9 +79,14 @@
 
     # stage.metrics borra una serie sin cambios después de max_idle_duration
     # (5m por defecto). El rol lo sube: la serie sigue después de 5m.
+    # side_effect.yml inyecta los errores y guarda la hora: se espera hasta
+    # 345 s después de la inyección (5m más 45 s de margen para la lectura del
+    # journal). La espera de las consultas de arriba ya cuenta.
     - name: Esperar más que el max_idle_duration por defecto
       ansible.builtin.pause:
-        seconds: 330
+        seconds: "{{ [345 - (now(utc=true).timestamp() | int - _inyeccion | int), 1] | max }}"
+      vars:
+        _inyeccion: "{{ lookup('ansible.builtin.file', lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') ~ '/inyeccion-ts') }}"
 
     - name: Leer el /metrics de Alloy
       ansible.builtin.uri:

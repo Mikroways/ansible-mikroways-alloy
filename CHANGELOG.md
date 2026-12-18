@@ -49,6 +49,19 @@ kernel, armado en el host, sin enviar logs.
 - Si el inventario pisa `alloy_metrics_allowlist_items`, hay que sumar
   `loki_process_custom_disk_errors_total`.
 
+### Pruebas
+
+Cambio solo del CI y de Molecule. El rol no cambia.
+
+- Pipelining en todos los escenarios: cada tarea corre en un solo `docker exec`.
+- El CI corre `default` y `version` en un job por plataforma.
+- `auth-bearer`, `auth-header`, `auth-oauth2` y `teleport` corren solo en
+  Ubuntu 24.04. El código que cambia por distro (instalar, desinstalar y leer
+  la versión) lo prueban `default`, `version`, `proxy` y `absent`.
+- `errores-disco` inyecta los errores en `side_effect`. La espera de 5m cuenta
+  desde la inyección.
+- Cache de las colecciones de Ansible en el CI.
+
 ## [0.2.0] - 2026-10-23
 
 Mejoras de la revisión de la 0.1.0 (LABSMW-38). Sin cambios de variables que

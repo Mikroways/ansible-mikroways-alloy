@@ -26,6 +26,11 @@ platforms:
     image: docker.io/geerlingguy/docker-rockylinux9-ansible:latest
 provisioner:
   name: ansible
+  # Pipelining: cada tarea corre el módulo en un solo docker exec, sin copiar
+  # archivos temporales al contenedor.
+  config_options:
+    connection:
+      pipelining: true
   playbooks:
     prepare: prepare.yml
     cleanup: ../resources/cleanup.yml
