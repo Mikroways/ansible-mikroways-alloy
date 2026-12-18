@@ -9,7 +9,9 @@ Grafana Cloud o a cualquier Prometheus/Loki con remote write y push.
 Qué envía:
 
 - **Métricas de host** (node exporter integrado): CPU, carga, memoria, disco,
-  filesystem, red, uptime y **NTP** (`timex`).
+  filesystem, red, uptime y **NTP** (`timex`). Alcanzan para un dashboard con
+  el método USE (uso, saturación y errores); ver
+  [Métricas de host](#métricas-de-host-método-use).
 - **Estado de servicios** de systemd que tienen que estar activos y de
   **procesos** que no son units.
 - **Textfile collector** en `/var/lib/node_exporter`, el mismo directorio que usa
@@ -45,7 +47,7 @@ labels `cliente`, `host`, `entorno` y `os`.
 # requirements.yml
 roles:
   - name: mikroways.alloy
-    version: 0.2.0
+    version: 0.3.0
 ```
 
 ```bash
@@ -80,6 +82,28 @@ ansible-galaxy install -r requirements.yml
   host. Con `display_ok_hosts = false` el `[WARNING]` en línea no se ve, pero
   las custom stats sí.
 
+## Métricas de host (método USE)
+
+El rol envía estas series para cada recurso. Todas pasan por
+`alloy_metrics_allowlist_items`.
+
+| Recurso | Uso | Saturación | Errores |
+| ------- | --- | ---------- | ------- |
+| CPU | `node_cpu_seconds_total` | `node_load1/5/15`, `node_procs_running`, `node_procs_blocked`, `node_context_switches_total`, `node_pressure_cpu_waiting_seconds_total` | — |
+| Memoria | `node_memory_*_bytes` (incluye swap) | `node_pressure_memory_waiting_seconds_total`, `node_pressure_memory_stalled_seconds_total`, `node_vmstat_pswpin`, `node_vmstat_pswpout`, `node_vmstat_pgmajfault` | `node_vmstat_oom_kill` |
+| Disco | `node_disk_io_time_seconds_total`, `node_disk_(read\|written)_bytes_total`, `node_filesystem_*` | `node_disk_io_time_weighted_seconds_total`, `node_pressure_io_waiting_seconds_total` | — |
+| Red | `node_network_(receive\|transmit)_bytes_total` | `node_netstat_Tcp_RetransSegs` / `node_netstat_Tcp_OutSegs` (% de retransmisiones), `node_netstat_TcpExt_ListenOverflows`, `node_netstat_TcpExt_ListenDrops`, `node_network_*_drop_total` | `node_network_*_errs_total`, `node_netstat_Tcp_InErrs`, `node_netstat_Udp_InErrors` |
+
+El uptime sale de `time() - node_boot_time_seconds`.
+
+- **PSI:** las series `node_pressure_*` necesitan un kernel 4.20 o superior con
+  `CONFIG_PSI` (en RHEL/Rocky 8 hay que agregar `psi=1` a la línea de comandos
+  del kernel). Si el host no tiene `/proc/pressure/`, esas series no llegan y
+  el resto sigue igual: el rol no falla.
+- **Errores de disco:** el node exporter no tiene una métrica de errores de
+  disco. Hace falta SMART o los errores de I/O del kernel, con otro exporter o
+  un script en el textfile collector.
+
 ## Variables
 
 Las obligatorias con `alloy_state: present` son `alloy_labels_cliente`,
@@ -104,7 +128,7 @@ encendidos). El rol falla con un mensaje claro si falta alguna.
 | `alloy_extra_labels` | `{}` | Labels extra en todas las series y streams. No pueden ser `cliente`, `entorno`, `host` ni `os`. |
 | `alloy_scrape_interval` | `60s` | Intervalo de scrape (cuida las DPM del free tier). |
 | `alloy_host_metrics_enabled` | `true` | Métricas de host. |
-| `alloy_unix_collectors` | lista corta | Collectors del node exporter (incluye `timex`). |
+| `alloy_unix_collectors` | lista corta | Collectors del node exporter (incluye `timex`, `pressure`, `vmstat` y `netstat`). Si se pisa en el inventario, sumar esos tres para tener las métricas de saturación y errores. |
 | `alloy_netdev_device_exclude` | `lo`, `veth*`, `docker*`, `br-*`, `cali*` | Interfaces que no se miden. |
 | `alloy_metrics_allowlist_items` | ver `defaults/main.yml` | Nombres de métrica que se envían (regex por ítem). |
 | `alloy_textfile_directory` | `/var/lib/node_exporter` | Directorio del textfile collector. |

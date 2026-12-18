@@ -3,6 +3,34 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
 versionado semántico.
 
+## [0.3.0] - sin publicar
+
+Métricas de saturación y errores para dashboards de hosts con el método USE.
+Cada host suma 17 series (más una por disco).
+
+### Agregado
+
+- Collectors `pressure`, `vmstat` y `netstat` en `alloy_unix_collectors`.
+- En la allowlist:
+  - CPU: `node_procs_running`, `node_procs_blocked`,
+    `node_context_switches_total` y `node_pressure_cpu_waiting_seconds_total`.
+  - Memoria: `node_pressure_memory_waiting_seconds_total`,
+    `node_pressure_memory_stalled_seconds_total`, `node_vmstat_pswpin`,
+    `node_vmstat_pswpout`, `node_vmstat_pgmajfault` y `node_vmstat_oom_kill`.
+  - Disco: `node_disk_io_time_weighted_seconds_total` y
+    `node_pressure_io_waiting_seconds_total`.
+  - Red: `node_netstat_Tcp_OutSegs`, `node_netstat_Tcp_RetransSegs`,
+    `node_netstat_Tcp_InErrs`, `node_netstat_TcpExt_ListenOverflows`,
+    `node_netstat_TcpExt_ListenDrops` y `node_netstat_Udp_InErrors`.
+- README: tabla de métricas por recurso (uso, saturación y errores).
+
+### Notas para actualizar
+
+- Si el inventario pisa `alloy_unix_collectors`, hay que sumar `pressure`,
+  `vmstat` y `netstat` para recibir las métricas nuevas.
+- Sin PSI en el kernel (`/proc/pressure/`), las series `node_pressure_*` no
+  llegan. El rol no falla.
+
 ## [0.2.0] - 2026-10-23
 
 Mejoras de la revisión de la 0.1.0 (LABSMW-38). Sin cambios de variables que

@@ -81,6 +81,12 @@ alloy_unix_collectors:
   - timex
   # boottime es solo BSD/Darwin; en Linux node_boot_time_seconds sale de stat.
   - stat
+  # Saturación y errores (método USE). pressure lee /proc/pressure (PSI): si
+  # el kernel no lo tiene, el collector no manda nada y no falla. vmstat y
+  # netstat usan los filtros por defecto de Alloy.
+  - pressure
+  - vmstat
+  - netstat
   - textfile
 alloy_netdev_device_exclude: "^(lo|veth.*|docker.*|br-.*|cali.*)$"
 
@@ -93,14 +99,24 @@ alloy_metrics_allowlist_items:
   - node_cpu_seconds_total
   - node_load(1|5|15)
   - node_memory_(MemTotal|MemAvailable|MemFree|Buffers|Cached|SwapTotal|SwapFree)_bytes
+  # Saturación de CPU y memoria (PSI y procesos) y errores de memoria (OOM).
+  - node_procs_(running|blocked)
+  - node_context_switches_total
+  - node_pressure_(cpu|memory|io)_waiting_seconds_total
+  - node_pressure_memory_stalled_seconds_total
+  - node_vmstat_(pswpin|pswpout|pgmajfault|oom_kill)
   # Filesystem y disco.
   - node_filesystem_(size|avail|free)_bytes
   - node_filesystem_files(_free)?
   - node_filesystem_readonly
   - node_disk_(read|written)_bytes_total
-  - node_disk_io_time_seconds_total
-  # Red.
+  - node_disk_io_time_(weighted_)?seconds_total
+  # Red: tráfico, errores y descartes de interfaz; retransmisiones, cola de
+  # listen y errores de TCP y UDP.
   - node_network_(receive|transmit)_(bytes|errs|drop)_total
+  - node_netstat_Tcp_(OutSegs|RetransSegs|InErrs)
+  - node_netstat_TcpExt_(ListenOverflows|ListenDrops)
+  - node_netstat_Udp_InErrors
   # Sistema, hora y NTP.
   - node_uname_info
   - node_os_info
