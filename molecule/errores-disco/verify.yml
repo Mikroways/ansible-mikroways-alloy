@@ -50,28 +50,52 @@
       changed_when: false
 
     - name: Verificar lo que llega al receptor
-      ansible.builtin.include_tasks: ../resources/verify-tasks.yml
-      vars:
-        verify_prom_queries:
-          - {query: '{{ _metric }}{ {{ _sel }},device="sda",job="integrations/alloy"} == 2', expect: present}
-          - {query: '{{ _metric }}{ {{ _sel }},device="sdc1"} == 1', expect: present}
-          - {query: '{{ _metric }}{ {{ _sel }},device="sdb1"} == 1', expect: present}
-          - {query: '{{ _metric }}{ {{ _sel }},device="dm-0"} == 1', expect: present}
-          - {query: '{{ _metric }}{ {{ _sel }},device="nvme0"} == 1', expect: present}
-          - {query: '{{ _metric }}{ {{ _sel }},device="ata1.00"} == 1', expect: present}
-          # Solo esas series, sin labels del componente ni del journal.
-          - {query: 'count({{ _metric }}{ {{ _sel }} }) == 6', expect: present}
-          - {query: '{{ _metric }}{ {{ _sel }},component_id!=""}', expect: absent}
-          - {query: '{{ _metric }}{ {{ _sel }},component_path!=""}', expect: absent}
-          - {query: '{{ _metric }}{ {{ _sel }},exported_job!=""}', expect: absent}
-          # Error viejo, mensaje del kernel que no es de disco y error por syslog.
-          - {query: '{{ _metric }}{ {{ _sel }},device=~"sdviejo|sdz|sdy"}', expect: absent}
-          # Con alloy_self_monitoring_enabled: false, del /metrics de Alloy
-          # solo sale el contador.
-          - {query: 'alloy_build_info{ {{ _sel }} }', expect: absent}
-          - {query: 'node_load1{ {{ _sel }} }', expect: present}
-        verify_loki_queries:
-          - {query: '{ {{ _sel }} }', expect: absent}
+      block:
+        - name: Consultar el receptor
+          ansible.builtin.include_tasks: ../resources/verify-tasks.yml
+          vars:
+            verify_prom_queries:
+              - {query: '{{ _metric }}{ {{ _sel }},device="sda",job="integrations/alloy"} == 2', expect: present}
+              - {query: '{{ _metric }}{ {{ _sel }},device="sdc1"} == 1', expect: present}
+              - {query: '{{ _metric }}{ {{ _sel }},device="sdb1"} == 1', expect: present}
+              - {query: '{{ _metric }}{ {{ _sel }},device="dm-0"} == 1', expect: present}
+              - {query: '{{ _metric }}{ {{ _sel }},device="nvme0"} == 1', expect: present}
+              - {query: '{{ _metric }}{ {{ _sel }},device="ata1.00"} == 1', expect: present}
+              # Solo esas series, sin labels del componente ni del journal.
+              - {query: 'count({{ _metric }}{ {{ _sel }} }) == 6', expect: present}
+              - {query: '{{ _metric }}{ {{ _sel }},component_id!=""}', expect: absent}
+              - {query: '{{ _metric }}{ {{ _sel }},component_path!=""}', expect: absent}
+              - {query: '{{ _metric }}{ {{ _sel }},exported_job!=""}', expect: absent}
+              # Error viejo, mensaje del kernel que no es de disco y error por syslog.
+              - {query: '{{ _metric }}{ {{ _sel }},device=~"sdviejo|sdz|sdy"}', expect: absent}
+              # Con alloy_self_monitoring_enabled: false, del /metrics de Alloy
+              # solo sale el contador.
+              - {query: 'alloy_build_info{ {{ _sel }} }', expect: absent}
+              - {query: 'node_load1{ {{ _sel }} }', expect: present}
+            verify_loki_queries:
+              - {query: '{ {{ _sel }} }', expect: absent}
+      # Si no llega, se muestra lo que ve el host antes de fallar.
+      rescue:
+        - name: Leer el diagnóstico del host
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -o pipefail
+              echo "--- machine-id y journals"; cat /etc/machine-id; ls -la /var/log/journal/*/ /run/log/journal/*/ 2>&1
+              echo "--- journal del kernel (root)"; journalctl --no-pager -o short-precise _TRANSPORT=kernel | tail -n 12
+              echo "--- journal del kernel (alloy)"; runuser -u alloy -- journalctl --no-pager -o short-precise _TRANSPORT=kernel 2>&1 | tail -n 12
+              echo "--- /metrics"; curl -s http://127.0.0.1:12345/metrics | grep -E 'disk_errors|loki_source_journal' | head -n 20
+              echo "--- alloy (warn y error)"; journalctl -u alloy --no-pager -o cat | grep -E 'level=(warn|error)' | tail -n 15
+          register: _diag
+          changed_when: false
+          failed_when: false
+
+        - name: Fallar con el diagnóstico
+          ansible.builtin.fail:
+            msg: |-
+              No llegó lo esperado desde {{ inventory_hostname }}: {{ ansible_failed_result.msg | default('') }}
+              {{ _diag.stdout }}
+              {{ _diag.stderr }}
 
     # stage.metrics borra una serie sin cambios después de max_idle_duration
     # (5m por defecto). El rol lo sube: la serie sigue después de 5m.
