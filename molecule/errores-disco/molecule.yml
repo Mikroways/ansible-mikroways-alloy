@@ -1,0 +1,57 @@
+---
+# Escenario errores-disco: el contador de errores de disco del kernel funciona
+# con los logs y el self-monitoring apagados, y ninguna línea sale del host.
+dependency:
+  name: galaxy
+  options:
+    requirements-file: molecule/requirements.yml
+driver:
+  name: docker
+platforms:
+  - &plataforma
+    name: alloy-debian12
+    image: docker.io/geerlingguy/docker-debian12-ansible:latest
+    pre_build_image: true
+    privileged: true
+    cgroupns_mode: host
+    command: ""
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    tmpfs:
+      - /run
+      - /tmp
+      - /var/cache/alloy
+    networks:
+      - name: alloy-test
+  - <<: *plataforma
+    name: alloy-ubuntu2404
+    image: docker.io/geerlingguy/docker-ubuntu2404-ansible:latest
+  - <<: *plataforma
+    name: alloy-rockylinux8
+    image: docker.io/geerlingguy/docker-rockylinux8-ansible:latest
+provisioner:
+  name: ansible
+  playbooks:
+    prepare: prepare.yml
+    cleanup: ../resources/cleanup.yml
+    verify: verify.yml
+  inventory:
+    host_vars:
+      alloy-rockylinux8:
+        ansible_python_interpreter: /usr/bin/python3.11
+    group_vars:
+      all:
+        alloy_metrics_url: https://receiver.test/basic/api/prom/push
+        alloy_labels_cliente: test
+        alloy_labels_entorno: ci
+        alloy_tls_ca_pem: "{{ lookup('file', lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/molecule/resources/receiver/.ca/ca.crt') }}"
+        alloy_auth:
+          type: basic
+          username: metrics-user
+          password: metrics-pass
+        # Como Senasa y multica-01: sin logs. El contador no depende de ellos.
+        alloy_logs_journal_enabled: false
+        alloy_self_monitoring_enabled: false
+        alloy_disk_errors_enabled: true
+verifier:
+  name: ansible

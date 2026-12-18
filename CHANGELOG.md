@@ -6,7 +6,8 @@ versionado semántico.
 ## [0.3.0] - sin publicar
 
 Métricas de saturación y errores para dashboards de hosts con el método USE.
-Cada host suma 17 series (más una por disco).
+Cada host suma 17 series (más una por disco). Contador de errores de disco del
+kernel, armado en el host, sin enviar logs.
 
 ### Agregado
 
@@ -22,7 +23,20 @@ Cada host suma 17 series (más una por disco).
   - Red: `node_netstat_Tcp_OutSegs`, `node_netstat_Tcp_RetransSegs`,
     `node_netstat_Tcp_InErrs`, `node_netstat_TcpExt_ListenOverflows`,
     `node_netstat_TcpExt_ListenDrops` y `node_netstat_Udp_InErrors`.
-- README: tabla de métricas por recurso (uso, saturación y errores).
+- Contador `loki_process_custom_disk_errors_total{device}` de errores de disco
+  del kernel (`alloy_disk_errors_enabled`, encendido por defecto). Alloy lee el
+  journal (solo `_TRANSPORT=kernel`), cuenta las líneas que matchean
+  `alloy_disk_errors_regex` y las descarta: ninguna línea sale del host.
+  Funciona con los logs apagados. Variables nuevas: `alloy_disk_errors_enabled`,
+  `alloy_disk_errors_regex`, `alloy_disk_errors_max_age` (`1m`) y
+  `alloy_disk_errors_max_idle_duration` (`8760h`).
+- El usuario `alloy` se suma al grupo `systemd-journal` cuando el rol lee el
+  journal (logs o contador).
+- `90-self.alloy` se genera también con `alloy_self_monitoring_enabled: false`
+  si el contador está encendido. En ese caso solo deja pasar el contador.
+- Escenario de Molecule `errores-disco`.
+- README: tabla de métricas por recurso (uso, saturación y errores) y sección
+  "Errores de disco".
 
 ### Notas para actualizar
 
@@ -30,6 +44,10 @@ Cada host suma 17 series (más una por disco).
   `vmstat` y `netstat` para recibir las métricas nuevas.
 - Sin PSI en el kernel (`/proc/pressure/`), las series `node_pressure_*` no
   llegan. El rol no falla.
+- El contador de errores de disco está encendido por defecto. Para apagarlo:
+  `alloy_disk_errors_enabled: false`.
+- Si el inventario pisa `alloy_metrics_allowlist_items`, hay que sumar
+  `loki_process_custom_disk_errors_total`.
 
 ## [0.2.0] - 2026-10-23
 

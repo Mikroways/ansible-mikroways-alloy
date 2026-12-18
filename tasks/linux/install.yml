@@ -115,9 +115,9 @@
 - name: Sumar el usuario alloy a grupos extra
   ansible.builtin.user:
     name: alloy
-    groups: "{{ alloy_extra_groups }}"
+    groups: "{{ _alloy_groups }}"
     append: true
-  when: alloy_extra_groups | length > 0
+  when: _alloy_groups | length > 0
   register: _alloy_groups_result
 
 - name: Habilitar el servicio

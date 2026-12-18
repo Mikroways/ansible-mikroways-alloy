@@ -128,6 +128,8 @@ alloy_metrics_allowlist_items:
   - node_systemd_service_restart_total
   - node_textfile_scrape_error
   - namedprocess_namegroup_num_procs
+  # Errores de disco del kernel, contados en el host (alloy_disk_errors_enabled).
+  - loki_process_custom_disk_errors_total
   # Teleport.
   - process_state
   - teleport_build_info
@@ -159,6 +161,21 @@ alloy_processes: []
 alloy_teleport_enabled: auto
 # diag_addr del agente (ej. 127.0.0.1:3000). Vacío: no se scrapean métricas.
 alloy_teleport_diag_addr: ""
+
+# --- Errores de disco ---------------------------------------------------------
+# Cuenta en el host los errores de disco del kernel (journal, solo
+# _TRANSPORT=kernel) y manda solo la métrica
+# loki_process_custom_disk_errors_total{device}. Ninguna línea de log sale del
+# host. Es independiente de alloy_logs_journal_enabled.
+alloy_disk_errors_enabled: true
+# Mensajes del kernel que cuentan como error de disco (regex RE2, sin anclar).
+alloy_disk_errors_regex: 'I/O error|blk_update_request|Buffer I/O error|EXT4-fs error|XFS .*error|\b(?:nvme|ata)\S*:.*\btimeout'
+# En la primera corrida (sin posición guardada) no se cuentan errores más
+# viejos que esto.
+alloy_disk_errors_max_age: "1m"
+# La serie de un device se borra si no tiene errores nuevos en este tiempo. Un
+# valor alto evita que la serie desaparezca entre dos errores.
+alloy_disk_errors_max_idle_duration: "8760h"
 
 # --- Logs --------------------------------------------------------------------
 alloy_logs_journal_enabled: true

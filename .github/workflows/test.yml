@@ -57,6 +57,7 @@ jobs:
           - proxy
           - teleport
           - absent
+          - errores-disco
     steps:
       - name: Checkout
         uses: actions/checkout@v7

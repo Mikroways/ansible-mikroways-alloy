@@ -1,0 +1,48 @@
+---
+- name: Preparar receptor y hosts
+  ansible.builtin.import_playbook: ../resources/prepare.yml
+
+# En un contenedor el kernel es el del runner y journald no lee /dev/kmsg. Para
+# probar, systemd-journal-remote escribe entradas con _TRANSPORT=kernel en un
+# archivo nuevo del journal del host, como las escribe journald.
+- name: Inyector de mensajes del kernel
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Instalar systemd-journal-remote
+      ansible.builtin.shell:
+        cmd: >-
+          if command -v apt-get >/dev/null; then
+          apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd-journal-remote;
+          else dnf -y -q install systemd-journal-remote; fi
+      changed_when: true
+
+    - name: Escribir el inyector
+      ansible.builtin.copy:
+        dest: /usr/local/bin/alloy-test-kmsg
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          # Uso: alloy-test-kmsg <segundos atrás> <mensaje>
+          # Escribe una entrada con _TRANSPORT=kernel en un archivo nuevo del
+          # journal (sd-journal ve el archivo nuevo por inotify).
+          set -e
+          mid=$(cat /etc/machine-id)
+          dir=/var/log/journal/$mid
+          [ -d "$dir" ] || dir=/run/log/journal/$mid
+          now=$(date +%s%6N)
+          rt=$((now - $1 * 1000000))
+          boot=$(tr -d - < /proc/sys/kernel/random/boot_id)
+          f="$dir/alloy-test-$now.journal"
+          printf '__REALTIME_TIMESTAMP=%s\n__MONOTONIC_TIMESTAMP=1\n_BOOT_ID=%s\n_TRANSPORT=kernel\nSYSLOG_IDENTIFIER=kernel\nPRIORITY=3\nMESSAGE=%s\n\n' \
+            "$rt" "$boot" "$2" \
+            | /usr/lib/systemd/systemd-journal-remote --split-mode=none --output="$f" - 2>/dev/null
+          chgrp systemd-journal "$f"
+          chmod 0640 "$f"
+
+    # Un error de antes de instalar Alloy (hace una hora): en la primera
+    # corrida no se cuenta (alloy_disk_errors_max_age).
+    - name: Inyectar un error de disco viejo
+      ansible.builtin.command:
+        argv: [alloy-test-kmsg, "3600", "blk_update_request: I/O error, dev sdviejo, sector 2048 op 0x0:(READ)"]
+      changed_when: true

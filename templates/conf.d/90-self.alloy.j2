@@ -1,5 +1,10 @@
 // {{ ansible_managed }}
+{% if alloy_self_monitoring_enabled | bool %}
 // Métricas del propio Alloy, para detectar cuando deja de enviar.
+{% else %}
+// alloy_self_monitoring_enabled: false. Se scrapea el /metrics de Alloy solo
+// para el contador de errores de disco.
+{% endif %}
 prometheus.exporter.self "alloy" {}
 
 discovery.relabel "self" {
@@ -14,5 +19,33 @@ discovery.relabel "self" {
 prometheus.scrape "self" {
   targets         = discovery.relabel.self.output
   scrape_interval = {{ alloy_scrape_interval | to_json }}
-  forward_to      = [prometheus.relabel.comun.receiver]
+  forward_to      = [prometheus.relabel.self.receiver]
+}
+
+prometheus.relabel "self" {
+  forward_to = [prometheus.relabel.comun.receiver]
+{% if not alloy_self_monitoring_enabled | bool %}
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "loki_process_custom_disk_errors_total"
+    action        = "keep"
+  }
+{% endif %}
+
+  // El contador de errores de disco lleva solo device: se sacan los labels
+  // del componente (component_id y component_path).
+  rule {
+    source_labels = ["__name__"]
+    regex         = "loki_process_custom_disk_errors_total"
+    target_label  = "component_id"
+    replacement   = ""
+  }
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "loki_process_custom_disk_errors_total"
+    target_label  = "component_path"
+    replacement   = ""
+  }
 }
